@@ -61,15 +61,14 @@ function initializeDirectoryStruct() {
 	// initialize server configuration
 	if(!fs.existsSync(SETTINGS_PATH)) {
 		fs.writeFileSync(SETTINGS_PATH, fs.readFileSync("./settings_example.json"));
-		console.log("Created the settings file at [" + SETTINGS_PATH + "]. You must configure the settings file and then start the server back up again.");
-		console.log("Full path of settings: " + path.resolve(SETTINGS_PATH));
-		sendProcMsg("EXIT");
-		process.exit();
+		console.log("Created the settings file at [" + path.resolve(SETTINGS_PATH) + "] with default values.");
 	}
 }
 initializeDirectoryStruct();
 
 const settings = require(SETTINGS_PATH);
+if(process.env.PORT) settings.port = parseInt(process.env.PORT);
+if(process.env.NWOT_WEBSITE) settings.website = process.env.NWOT_WEBSITE;
 
 var serverPort     = settings.port;
 var serverDBPath   = settings.paths.database;
@@ -912,7 +911,12 @@ async function initializeServer() {
 		await db.exec(indexes);
 
 		init = true;
-		if(accountSystem == "local") {
+		if(accountSystem == "local" && process.env.NWOT_ADMIN_USER && process.env.NWOT_ADMIN_PASS) {
+			var adminDate = Date.now();
+			await db.run("INSERT INTO auth_user VALUES(null, ?, '', ?, 1, 3, ?, ?)", [process.env.NWOT_ADMIN_USER.trim(), encryptHash(process.env.NWOT_ADMIN_PASS.trim()), adminDate, adminDate]);
+			console.log("Superuser created from environment variables.");
+			start_server();
+		} else if(accountSystem == "local") {
 			account_prompt();
 		} else if(accountSystem == "uvias") {
 			account_prompt(true);
